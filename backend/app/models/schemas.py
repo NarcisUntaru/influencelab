@@ -93,3 +93,35 @@ class CommunitiesOut(BaseModel):
     membership: dict[str, int]
     vc: dict[str, int]
     bridges: list[str]
+
+
+class SimulateRequest(BaseModel):
+    model: Literal["SIR", "IC"] = "SIR"
+    seeds: list[str] = Field(..., min_length=1, max_length=100)
+    beta: float = Field(0.1, ge=0, le=1, description="SIR: probabilitatea de transmitere")
+    gamma: float = Field(1.0, ge=0, le=1, description="SIR: probabilitatea de recuperare")
+    p: float = Field(0.1, ge=0, le=1, description="IC: probabilitatea de activare")
+    runs: int = Field(200, ge=1, le=2000, description="Numarul de rulari Monte Carlo")
+    max_steps: int = Field(100, ge=1, le=500)
+    seed: int = Field(0, ge=0, le=2**31 - 1)
+
+
+class SingleRun(BaseModel):
+    steps: int
+    infected_at: dict[str, int]
+    recovered_at: dict[str, int]
+    counts: list[list[int]]
+    final_size: int
+
+
+class SimulateOut(BaseModel):
+    model: str
+    seeds: list[str]
+    beta_c: float | None
+    run: SingleRun
+    mean: dict[str, list[float]]
+    final_mean: float
+    final_std: float
+    final_fraction: float
+    node_probability: dict[str, float]
+    runs: int
