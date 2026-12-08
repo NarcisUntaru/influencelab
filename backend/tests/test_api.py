@@ -102,3 +102,63 @@ def test_simulate_validation(client):
     assert r.status_code == 400 and "inexistente" in r.json()["detail"]
     r = client.post(f"/api/graphs/{gid}/simulate", json={"seeds": ["0"], "beta": 2})
     assert r.status_code == 422
+
+
+def _wait_job(client, job_id, timeout=30.0):
+    import time
+
+    end = time.time() + timeout
+    while time.time() < end:
+        body = client.get(f"/api/jobs/{job_id}").json()
+        if body["status"] in ("done", "error", "cancelled"):
+            return body
+        time.sleep(0.05)
+    raise AssertionError("jobul nu s-a terminat")
+
+
+def test_maximize_job(client):
+    gid = _karate_id(client)
+    r = client.post(
+        f"/api/graphs/{gid}/maximize",
+        json={"k": 3, "p": 0.1, "runs": 50, "eval_runs": 100, "methods": ["greedy", "degree"]},
+    )
+    assert r.status_code == 200
+    body = _wait_job(client, r.json()["job_id"])
+    assert body["status"] == "done"
+    assert [m["key"] for m in body["result"]["methods"]] == ["greedy", "degree"]
+    assert len(body["result"]["methods"][0]["sigma"]) == 3
+
+
+def test_maximize_validation(client):
+    gid = _karate_id(client)
+    assert client.post(f"/api/graphs/{gid}/maximize", json={"k": 40}).status_code == 400
+    r = client.post(f"/api/graphs/{gid}/maximize", json={"methods": ["nope"]})
+    assert r.status_code == 422
+
+
+def test_attack_endpoint(client):
+    gid = _karate_id(client)
+    r = client.post(f"/api/graphs/{gid}/attack", json={"steps": 5, "random_runs": 5})
+    assert r.status_code == 200
+    strategies = r.json()["strategies"]
+    assert {s["key"] for s in strategies} >= {"betweenness", "random"}
+    assert all(len(s["curve"]) == 6 for s in strategies)
+    assert next(s for s in strategies if s["key"] == "degree_adaptive")["label"]
+    bad = client.post(f"/api/graphs/{gid}/attack", json={"strategies": ["nope"]})
+    assert bad.status_code == 400
+
+
+def test_correlation_job(client):
+    gid = _karate_id(client)
+    r = client.post(f"/api/graphs/{gid}/correlation", json={"runs": 50})
+    body = _wait_job(client, r.json()["job_id"])
+    assert body["status"] == "done"
+    keys = {row["key"] for row in body["result"]["rows"]}
+    assert "vc" in keys and "constraint" in keys
+    label = next(row["label"] for row in body["result"]["rows"] if row["key"] == "constraint")
+    assert "constrangere" in label
+
+
+def test_unknown_job(client):
+    assert client.get("/api/jobs/nope").status_code == 404
+    assert client.delete("/api/jobs/nope").status_code == 404
