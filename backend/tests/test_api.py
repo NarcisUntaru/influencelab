@@ -80,3 +80,25 @@ def test_communities_validation(client):
     assert r.status_code == 422
     r = client.post(f"/api/graphs/{gid}/communities", json={"seed": -1})
     assert r.status_code == 422
+
+
+def test_simulate_endpoint(client):
+    gid = _karate_id(client)
+    r = client.post(
+        f"/api/graphs/{gid}/simulate",
+        json={"model": "SIR", "seeds": ["33"], "beta": 0.2, "gamma": 0.3, "runs": 50, "seed": 1},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["seeds"] == ["33"]
+    assert body["run"]["infected_at"]["33"] == 0
+    assert len(body["node_probability"]) == 34
+    assert body["beta_c"] > 0
+
+
+def test_simulate_validation(client):
+    gid = _karate_id(client)
+    r = client.post(f"/api/graphs/{gid}/simulate", json={"seeds": ["999"]})
+    assert r.status_code == 400 and "inexistente" in r.json()["detail"]
+    r = client.post(f"/api/graphs/{gid}/simulate", json={"seeds": ["0"], "beta": 2})
+    assert r.status_code == 422
