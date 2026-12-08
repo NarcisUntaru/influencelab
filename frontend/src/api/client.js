@@ -33,6 +33,12 @@ export const api = {
   },
   getGraph: (id) => request(`/api/graphs/${id}`),
   getMetrics: (id) => request(`/api/graphs/${id}/metrics`),
+  simulate: (id, params) =>
+    request(`/api/graphs/${id}/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    }),
   detectCommunities: (id, params) =>
     request(`/api/graphs/${id}/communities`, {
       method: 'POST',

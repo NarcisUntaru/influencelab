@@ -30,6 +30,14 @@ const STYLE = [
     },
   },
   {
+    selector: 'node.seed',
+    style: {
+      'outline-width': 3,
+      'outline-color': '#6a4ce2',
+      'outline-offset': 2,
+    },
+  },
+  {
     selector: 'edge',
     style: { width: 1, 'line-color': '#c3c9d2', 'curve-style': 'haystack', opacity: 0.8 },
   },
@@ -71,7 +79,9 @@ function toElements(graph, nodeStyles) {
           color: st?.color ?? NEUTRAL,
         },
         position: { x: n.x, y: n.y },
-        classes: [short ? '' : 'long', st?.bridge ? 'bridge' : ''].join(' ').trim(),
+        classes: [short ? '' : 'long', st?.bridge ? 'bridge' : '', st?.seed ? 'seed' : '']
+          .join(' ')
+          .trim(),
       };
     }),
     ...graph.edges.map((e, i) => ({
@@ -94,8 +104,9 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
 
   useEffect(() => {
     if (!graph) return undefined;
+    const container = containerRef.current;
     const cy = cytoscape({
-      container: containerRef.current,
+      container,
       elements: toElements(graph, stylesRef.current),
       style: STYLE,
       layout: { name: 'preset', fit: true, padding: 30 },
@@ -111,14 +122,32 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
       cy.elements().not(hood).addClass('faded');
       hood.addClass('hover');
     });
-    cy.on('mouseout', 'node', () => cy.elements().removeClass('faded hover'));
+    const clearHover = () => cy.elements().removeClass('faded hover');
+    cy.on('mouseout', 'node', clearHover);
+    // daca mouse-ul paraseste direct containerul, cytoscape nu emite mouseout pe nod
+    container.addEventListener('mouseleave', clearHover);
     cy.on('tap', 'node', (evt) => onSelectRef.current?.(evt.target.id()));
     cy.on('tap', (evt) => {
       if (evt.target === cy) onSelectRef.current?.(null);
     });
 
+    // Containerul isi poate schimba marimea (de ex. cand apare panoul de simulare).
+    let last = null;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      cy.resize();
+      // la o schimbare reala de marime (nu la primul apel), reincadreaza graful
+      if (last && (Math.abs(last.width - width) > 1 || Math.abs(last.height - height) > 1)) {
+        cy.fit(undefined, 30);
+      }
+      last = { width, height };
+    });
+    observer.observe(container);
+
     cyRef.current = cy;
     return () => {
+      observer.disconnect();
+      container.removeEventListener('mouseleave', clearHover);
       cy.destroy();
       cyRef.current = null;
     };
@@ -134,6 +163,7 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
         if (!st) return;
         n.data({ size: st.size, color: st.color });
         n.toggleClass('bridge', Boolean(st.bridge));
+        n.toggleClass('seed', Boolean(st.seed));
       });
     });
   }, [nodeStyles, graph]);

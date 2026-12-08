@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { fmtMetric } from '../format.js';
 import { communityColor } from '../palette.js';
 
-export default function NodePanel({ graph, nodeId, index, communities, onSelect }) {
+export default function NodePanel({ graph, nodeId, index, communities, simulation, onSelect }) {
   const neighbors = useMemo(() => {
     if (!graph || nodeId === null) return [];
     const out = [];
@@ -55,6 +55,14 @@ export default function NodePanel({ graph, nodeId, index, communities, onSelect 
             <div>
               <dt>Vc {vc >= 3 && <span className="badge">punte</span>}</dt>
               <dd>{vc}</dd>
+            </div>
+          )}
+          {simulation && (
+            <div>
+              <dt title="Fractia rularilor Monte Carlo in care nodul a fost atins">
+                Probabilitate de a fi atins
+              </dt>
+              <dd>{(simulation.node_probability[nodeId] * 100).toFixed(1)}%</dd>
             </div>
           )}
           {attrs.map(([k, v]) => (
