@@ -15,12 +15,11 @@ class Dataset:
 
 
 def _karate() -> nx.Graph:
-    # Graful original are atributul "weight" si "club"; il folosim neponderat, ca in Tema A.
+    # Ca in Tema A: graful neponderat construit din lista de muchii. Ordinea nodurilor
+    # conteaza pentru Louvain (care amesteca nodurile cu seed), deci o pastram identica.
     src = nx.karate_club_graph()
-    G = nx.Graph()
-    G.add_nodes_from(src.nodes())
-    G.add_edges_from(src.edges())
-    nx.set_node_attributes(G, {v: c for v, c in src.nodes(data="club")}, "club")
+    G = nx.Graph(src.edges())
+    nx.set_node_attributes(G, dict(src.nodes(data="club")), "club")
     return G
 
 
