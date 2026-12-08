@@ -12,6 +12,9 @@ import {
 } from 'recharts';
 import { STATE_COLORS, STATE_LABELS } from '../simulation.js';
 
+// Textul legendei ramane in culoarea textului; marcajul colorat poarta identitatea seriei.
+const legendText = (value) => <span style={{ color: '#191919' }}>{value}</span>;
+
 const SPEEDS = [
   { label: '0.5x', ms: 1200 },
   { label: '1x', ms: 600 },
@@ -147,7 +150,13 @@ export default function SimulationView({ result, pinned, t, onT }) {
               formatter={(v) => (typeof v === 'number' ? v.toFixed(2) : v)}
               labelFormatter={(l) => `Pasul ${l}`}
             />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend
+              formatter={legendText}
+              wrapperStyle={{ fontSize: 11 }}
+              itemSorter={(item) =>
+                [...series.map((x) => x.key), 'runI', 'runA', 'pinned'].indexOf(item.dataKey)
+              }
+            />
             {series.map((s) => (
               <Line
                 key={s.key}

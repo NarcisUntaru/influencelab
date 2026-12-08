@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import cytoscape from 'cytoscape';
+import { downloadBlob } from '../download.js';
 import { NEUTRAL } from '../palette.js';
 
 const STYLE = [
@@ -42,6 +43,8 @@ const STYLE = [
     style: { width: 1, 'line-color': '#c3c9d2', 'curve-style': 'haystack', opacity: 0.8 },
   },
   { selector: '.faded', style: { opacity: 0.15 } },
+  { selector: 'node.removed', style: { opacity: 0.18, 'border-width': 0 } },
+  { selector: 'edge.removed', style: { opacity: 0.06 } },
   { selector: 'node.hover', style: { 'border-color': '#191919', 'border-width': 2.5 } },
   { selector: 'edge.hover', style: { 'line-color': '#5b6574', width: 1.8, opacity: 1 } },
   {
@@ -91,7 +94,7 @@ function toElements(graph, nodeStyles) {
   ];
 }
 
-export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
+export default function GraphView({ graph, nodeStyles, selected, onSelect, fileBase }) {
   const containerRef = useRef(null);
   const cyRef = useRef(null);
   const onSelectRef = useRef(onSelect);
@@ -164,6 +167,10 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
         n.data({ size: st.size, color: st.color });
         n.toggleClass('bridge', Boolean(st.bridge));
         n.toggleClass('seed', Boolean(st.seed));
+        n.toggleClass('removed', Boolean(st.removed));
+      });
+      cy.edges().forEach((e) => {
+        e.toggleClass('removed', e.source().hasClass('removed') || e.target().hasClass('removed'));
       });
     });
   }, [nodeStyles, graph]);
@@ -177,6 +184,10 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
   }, [selected, graph]);
 
   const fit = () => cyRef.current?.animate({ fit: { padding: 30 }, duration: 300 });
+  const exportPng = () => {
+    const blob = cyRef.current?.png({ output: 'blob', full: true, scale: 2, bg: '#ffffff' });
+    if (blob) downloadBlob(`${fileBase || 'retea'}-graf.png`, blob);
+  };
 
   return (
     <div className="graph-wrap">
@@ -185,6 +196,9 @@ export default function GraphView({ graph, nodeStyles, selected, onSelect }) {
         <div className="graph-toolbar">
           <button type="button" onClick={fit} title="Incadreaza tot graful">
             Incadreaza
+          </button>
+          <button type="button" onClick={exportPng} title="Descarca graful ca imagine PNG">
+            PNG
           </button>
         </div>
       )}

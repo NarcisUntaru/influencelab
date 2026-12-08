@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { downloadCsv } from '../download.js';
 import { fmtMetric } from '../format.js';
 import { communityColor } from '../palette.js';
 
@@ -12,7 +13,7 @@ function compareValues(a, b) {
   return a - b;
 }
 
-export default function MetricsTable({ index, communities, selected, onSelect }) {
+export default function MetricsTable({ index, communities, selected, onSelect, fileBase }) {
   const [sort, setSort] = useState({ key: 'degree', dir: 'desc' });
   const [limit, setLimit] = useState(PAGE);
 
@@ -59,8 +60,27 @@ export default function MetricsTable({ index, communities, selected, onSelect })
         : { key, dir: key === 'id' ? 'asc' : 'desc' },
     );
 
+  const exportCsv = () => {
+    const header = ['nod', 'comunitate', 'vc', ...index.definitions.map((d) => d.key)];
+    const data = rows.map((r) => [
+      r.id,
+      r.community,
+      r.vc,
+      ...index.definitions.map((d) => r[d.key]),
+    ]);
+    downloadCsv(`${fileBase || 'retea'}-indicatori.csv`, header, data);
+  };
+
   return (
     <div className="table-wrap">
+      <div className="table-bar">
+        <span className="hint">
+          {rows.length} noduri - click pe antet pentru sortare, pe rand pentru detalii
+        </span>
+        <button type="button" onClick={exportCsv}>
+          Export CSV
+        </button>
+      </div>
       <table className="metrics">
         <thead>
           <tr>

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api/client.js';
+import { api, runJob } from './api/client.js';
 import CommunityPanel from './components/CommunityPanel.jsx';
+import ExperimentsPanel from './components/ExperimentsPanel.jsx';
+import ExperimentsView from './components/ExperimentsView.jsx';
 import GraphView from './components/GraphView.jsx';
 import MetricsTable from './components/MetricsTable.jsx';
 import NetworkPicker from './components/NetworkPicker.jsx';
@@ -10,6 +12,8 @@ import SimulationView from './components/SimulationView.jsx';
 import SizeByPanel from './components/SizeByPanel.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
 import { indexMetrics, sizeFor } from './metrics.js';
+import { downloadJson, slug } from './download.js';
+import { IM_METHODS, byKey, giantComponent } from './experiments.js';
 import { communityColor } from './palette.js';
 import {
   STATE_COLORS,
@@ -23,6 +27,9 @@ const DEFAULT_DATASET = 'karate';
 const DEFAULT_COMMUNITIES = { algorithm: 'louvain', seed: 3, resolution: 1 };
 const DEFAULT_SIM = { model: 'SIR', beta: '0.2', gamma: '0.3', p: '0.1', runs: '200', seed: '0' };
 const MAX_STEPS = 100;
+const IM = byKey(IM_METHODS);
+const DIM = '#d5dbe3';
+const NO_RESULTS = { im: null, attack: null, corr: null };
 
 // Creeaza reteaua pe server, apoi aduce nodurile si muchiile ei.
 async function fetchNetwork(create) {
@@ -59,6 +66,11 @@ export default function App() {
   const [colorMode, setColorMode] = useState('state');
   const [pinned, setPinned] = useState(null);
 
+  const [expResults, setExpResults] = useState(NO_RESULTS);
+  const [expJobs, setExpJobs] = useState({});
+  const [highlight, setHighlight] = useState(null);
+  const aborts = useRef({});
+
   const currentId = useRef(null);
 
   const runCommunities = useCallback((graphId, params) => {
@@ -82,6 +94,11 @@ export default function App() {
       setSimResult(null);
       setPinned(null);
       setSimT(0);
+      Object.values(aborts.current).forEach((c) => c.abort());
+      aborts.current = {};
+      setExpResults(NO_RESULTS);
+      setExpJobs({});
+      setHighlight(null);
       api
         .getMetrics(s.graph_id)
         .then((m) => currentId.current === s.graph_id && setMetrics(m))
@@ -167,7 +184,69 @@ export default function App() {
     setPinned({ label: `${model} din ${seedsLabel(s)} (${what})`, values });
   };
 
+  const setJob = (name, state) => setExpJobs((j) => ({ ...j, [name]: state }));
+
+  // Ruleaza un experiment (job asincron sau cerere simpla) si pastreaza rezultatul.
+  const runExperiment = (name, task) => {
+    const graphId = summary.graph_id;
+    aborts.current[name]?.abort();
+    const ctrl = new AbortController();
+    aborts.current[name] = ctrl;
+    setError(null);
+    setJob(name, { loading: true, progress: 0 });
+    task(graphId, ctrl.signal, (job) =>
+      setJob(name, { loading: true, progress: job.progress, message: job.message }),
+    )
+      .then((result) => {
+        if (currentId.current !== graphId) return;
+        setExpResults((r) => ({ ...r, [name]: result }));
+        setHighlight((h) => (h && h.source === name ? null : h));
+        setTab('experiments');
+      })
+      .catch((e) => !ctrl.signal.aborted && setError(e.message))
+      .finally(() => {
+        if (aborts.current[name] === ctrl) setJob(name, null);
+      });
+  };
+
+  const cancelExperiment = (name) => {
+    aborts.current[name]?.abort();
+    setJob(name, null);
+  };
+
+  const showSeeds = (m) => {
+    setHighlight({
+      type: 'seeds',
+      source: 'im',
+      key: m.key,
+      nodes: m.seeds,
+      label: `Seminte ${IM[m.key]?.label ?? m.label} (k = ${m.seeds.length})`,
+      color: IM[m.key]?.color,
+    });
+    setTab('graph');
+  };
+
+  const showAttack = (s) => {
+    setHighlight({
+      type: 'attack',
+      source: 'attack',
+      key: s.key,
+      order: s.order,
+      q: s.order.length,
+      label: `Atac: ${s.label}`,
+    });
+    setTab('graph');
+  };
+
   const index = useMemo(() => indexMetrics(metrics), [metrics]);
+  const fileBase = slug(summary?.name);
+  const experimenting = mode === 'experiments';
+
+  const attackView = useMemo(() => {
+    if (!graph || highlight?.type !== 'attack') return null;
+    const removed = new Set(highlight.order.slice(0, highlight.q));
+    return { removed, giant: giantComponent(graph, removed) };
+  }, [graph, highlight]);
   const betaC = useMemo(() => epidemicThreshold(graph), [graph]);
   const simulating = mode === 'simulation';
 
@@ -184,6 +263,15 @@ export default function App() {
               def?.higher_is_more_influential ?? true,
             )
           : 20;
+        if (experimenting && highlight?.type === 'seeds') {
+          const isSeed = highlight.nodes.includes(n.id);
+          return [n.id, { size, color: isSeed ? highlight.color : DIM, seed: isSeed }];
+        }
+        if (experimenting && attackView) {
+          const removed = attackView.removed.has(n.id);
+          const color = attackView.giant.has(n.id) ? '#257de0' : DIM;
+          return [n.id, { size, color, removed }];
+        }
         if (simulating) {
           let color = STATE_COLORS.SIR.S;
           if (simResult && colorMode === 'probability') {
@@ -214,6 +302,9 @@ export default function App() {
     simResult,
     colorMode,
     simT,
+    experimenting,
+    highlight,
+    attackView,
   ]);
 
   const legendModel = simResult?.model ?? simParams.model;
@@ -241,30 +332,29 @@ export default function App() {
       <main className="layout">
         <aside className="side left">
           <div className="segmented mode" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!simulating}
-              className={!simulating ? 'active' : ''}
-              onClick={() => setMode('analysis')}
-            >
-              Analiza
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={simulating}
-              className={simulating ? 'active' : ''}
-              onClick={() => {
-                setMode('simulation');
-                setTab('graph');
-              }}
-            >
-              Simulare
-            </button>
+            {[
+              ['analysis', 'Analiza'],
+              ['simulation', 'Simulare'],
+              ['experiments', 'Experimente'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mode === id}
+                className={mode === id ? 'active' : ''}
+                onClick={() => {
+                  setMode(id);
+                  if (id === 'simulation') setTab('graph');
+                  if (id === 'experiments') setTab('experiments');
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {!simulating && (
+          {mode === 'analysis' && (
             <>
               <NetworkPicker
                 datasets={datasets}
@@ -305,6 +395,25 @@ export default function App() {
               pinned={pinned}
               onPin={pin}
               onSelect={setSelected}
+              onExport={() => downloadJson(`${fileBase}-simulare.json`, simResult)}
+            />
+          )}
+
+          {experimenting && summary && (
+            <ExperimentsPanel
+              jobs={expJobs}
+              onCancel={cancelExperiment}
+              onMaximize={(params) =>
+                runExperiment('im', (id, signal, onProgress) =>
+                  runJob(() => api.maximize(id, params), onProgress, { signal }),
+                )
+              }
+              onAttack={(params) => runExperiment('attack', (id) => api.attack(id, params))}
+              onCorrelation={(params) =>
+                runExperiment('corr', (id, signal, onProgress) =>
+                  runJob(() => api.correlation(id, params), onProgress, { signal }),
+                )
+              }
             />
           )}
         </aside>
@@ -329,6 +438,15 @@ export default function App() {
             >
               Indicatori
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'experiments'}
+              className={tab === 'experiments' ? 'active' : ''}
+              onClick={() => setTab('experiments')}
+            >
+              Experimente
+            </button>
           </nav>
           <div className="tab-body">
             <div className="tab-pane column" hidden={tab !== 'graph'}>
@@ -338,7 +456,47 @@ export default function App() {
                   nodeStyles={nodeStyles}
                   selected={selected}
                   onSelect={onNodeClick}
+                  fileBase={fileBase}
                 />
+                {experimenting && highlight && (
+                  <div className="exp-overlay">
+                    <div className="card-head">
+                      <strong>{highlight.label}</strong>
+                      <button type="button" className="link" onClick={() => setHighlight(null)}>
+                        Inchide
+                      </button>
+                    </div>
+                    {highlight.type === 'seeds' && (
+                      <p className="hint">
+                        Seminte: {highlight.nodes.join(', ')}. Celelalte noduri sunt estompate.
+                      </p>
+                    )}
+                    {highlight.type === 'attack' && attackView && (
+                      <>
+                        <input
+                          type="range"
+                          min="0"
+                          max={highlight.order.length}
+                          value={highlight.q}
+                          onChange={(e) =>
+                            setHighlight({ ...highlight, q: Number(e.target.value) })
+                          }
+                          aria-label="Noduri eliminate"
+                        />
+                        <p className="hint">
+                          Eliminate: {highlight.q} - componenta gigant:{' '}
+                          <strong>
+                            {((attackView.giant.size / graph.nodes.length) * 100).toFixed(1)}%
+                          </strong>{' '}
+                          ({attackView.giant.size} noduri, albastru)
+                          {highlight.q > 0 && (
+                            <> - ultimul eliminat: {highlight.order[highlight.q - 1]}</>
+                          )}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {simulating && (
                   <ul className="sim-legend">
                     {(colorMode === 'probability' && simResult ? [] : ['S', 'I', 'R']).map((st) => (
@@ -374,8 +532,24 @@ export default function App() {
                   </div>
                 ))}
             </div>
+            {tab === 'experiments' && (
+              <ExperimentsView
+                results={expResults}
+                fileBase={fileBase}
+                highlight={highlight}
+                onShowSeeds={(m) => {
+                  setMode('experiments');
+                  showSeeds(m);
+                }}
+                onShowAttack={(st) => {
+                  setMode('experiments');
+                  showAttack(st);
+                }}
+              />
+            )}
             {tab === 'table' && (
               <MetricsTable
+                fileBase={fileBase}
                 index={index}
                 communities={communities}
                 selected={selected}

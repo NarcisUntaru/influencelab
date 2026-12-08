@@ -34,6 +34,7 @@ export default function SimulationPanel({
   pinned,
   onPin,
   onSelect,
+  onExport,
 }) {
   const [topKey, setTopKey] = useState('degree');
   const [k, setK] = useState(3);
@@ -206,6 +207,11 @@ export default function SimulationPanel({
               <option value="probability">Probabilitatea de a fi atins (MC)</option>
             </select>
           </label>
+          <div className="btn-row">
+            <button type="button" onClick={onExport}>
+              Export JSON
+            </button>
+          </div>
           <button type="button" onClick={() => onPin()}>
             {pinned ? 'Inlocuieste curba de comparatie' : 'Fixeaza pentru comparatie'}
           </button>

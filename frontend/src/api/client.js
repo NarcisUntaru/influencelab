@@ -18,6 +18,31 @@ async function request(path, options = {}) {
   return body;
 }
 
+const post = (path, body) =>
+  request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+// Porneste un job si il interogeaza pana se termina; onProgress primeste starea curenta.
+export async function runJob(start, onProgress, { interval = 400, signal } = {}) {
+  const { job_id: jobId } = await start();
+  onProgress?.({ id: jobId, status: 'pending', progress: 0 });
+  for (;;) {
+    await new Promise((r) => setTimeout(r, interval));
+    if (signal?.aborted) {
+      await request(`/api/jobs/${jobId}`, { method: 'DELETE' }).catch(() => {});
+      throw new Error('Calcul anulat.');
+    }
+    const job = await request(`/api/jobs/${jobId}`);
+    onProgress?.(job);
+    if (job.status === 'done') return job.result;
+    if (job.status === 'error') throw new Error(job.error || 'Eroare la calcul.');
+    if (job.status === 'cancelled') throw new Error('Calcul anulat.');
+  }
+}
+
 export const api = {
   listDatasets: () => request('/api/datasets'),
   loadDataset: (dataset) =>
@@ -39,6 +64,11 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     }),
+  maximize: (id, params) => post(`/api/graphs/${id}/maximize`, params),
+  attack: (id, params) => post(`/api/graphs/${id}/attack`, params),
+  correlation: (id, params) => post(`/api/graphs/${id}/correlation`, params),
+  getJob: (jobId) => request(`/api/jobs/${jobId}`),
+  cancelJob: (jobId) => request(`/api/jobs/${jobId}`, { method: 'DELETE' }),
   detectCommunities: (id, params) =>
     request(`/api/graphs/${id}/communities`, {
       method: 'POST',
