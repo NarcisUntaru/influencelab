@@ -5,7 +5,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import analysis, datasets, graphs, simulation
+from app.api import analysis, datasets, experiments, graphs, simulation
 
 app = FastAPI(
     title="InfluenceLab API",
@@ -28,6 +28,7 @@ app.include_router(datasets.router)
 app.include_router(graphs.router)
 app.include_router(analysis.router)
 app.include_router(simulation.router)
+app.include_router(experiments.router)
 
 
 @app.get("/api/health", tags=["sistem"])

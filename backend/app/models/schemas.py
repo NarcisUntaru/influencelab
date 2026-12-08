@@ -125,3 +125,65 @@ class SimulateOut(BaseModel):
     final_fraction: float
     node_probability: dict[str, float]
     runs: int
+
+
+class JobStarted(BaseModel):
+    job_id: str
+
+
+class JobOut(BaseModel):
+    id: str
+    kind: str
+    status: Literal["pending", "running", "done", "error", "cancelled"]
+    progress: float
+    message: str | None = None
+    error: str | None = None
+    result: dict | None = None
+
+
+class MaximizeRequest(BaseModel):
+    k: int = Field(4, ge=1, le=50)
+    p: float = Field(0.1, gt=0, le=1)
+    methods: list[Literal["greedy", "degree_discount", "degree", "pagerank", "random"]] = [
+        "greedy",
+        "degree_discount",
+        "degree",
+        "pagerank",
+        "random",
+    ]
+    runs: int = Field(500, ge=10, le=5000, description="Rulari MC pentru Greedy")
+    eval_runs: int = Field(1000, ge=10, le=10000, description="Rulari MC pentru evaluare")
+    seed: int = Field(0, ge=0, le=2**31 - 1)
+
+
+class AttackRequest(BaseModel):
+    strategies: list[str] = Field(
+        default=["betweenness", "degree", "degree_adaptive", "pagerank", "random"],
+        min_length=1,
+        max_length=20,
+    )
+    steps: int = Field(15, ge=1, le=1000)
+    random_runs: int = Field(20, ge=1, le=100)
+    seed: int = Field(0, ge=0, le=2**31 - 1)
+
+
+class AttackStrategy(BaseModel):
+    key: str
+    label: str
+    curve: list[float]
+    order: list[str]
+    area: float
+
+
+class AttackOut(BaseModel):
+    n: int
+    steps: int
+    random_runs: int
+    seed: int
+    strategies: list[AttackStrategy]
+
+
+class CorrelationRequest(BaseModel):
+    runs: int = Field(500, ge=10, le=5000, description="Rulari SIR per nod si per beta")
+    seed: int = Field(1, ge=0, le=2**31 - 1)
+    community_seed: int = Field(3, ge=0, le=2**31 - 1, description="Seed Louvain pentru Vc")
