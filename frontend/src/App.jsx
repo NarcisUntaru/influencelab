@@ -254,15 +254,19 @@ export default function App() {
     if (!graph) return null;
     const def = index?.definitions.find((d) => d.key === sizeBy);
     const seedSet = new Set(seeds);
+    // pe retele mari nodurile se micsoreaza, altfel se suprapun
+    const scale = Math.min(1, Math.max(0.25, Math.sqrt(200 / graph.nodes.length)));
     return Object.fromEntries(
       graph.nodes.map((n) => {
-        const size = index
-          ? sizeFor(
-              index.byNode[n.id]?.[sizeBy],
-              index.ranges[sizeBy],
-              def?.higher_is_more_influential ?? true,
-            )
-          : 20;
+        const size =
+          scale *
+          (index
+            ? sizeFor(
+                index.byNode[n.id]?.[sizeBy],
+                index.ranges[sizeBy],
+                def?.higher_is_more_influential ?? true,
+              )
+            : 20);
         if (experimenting && highlight?.type === 'seeds') {
           const isSeed = highlight.nodes.includes(n.id);
           return [n.id, { size, color: isSeed ? highlight.color : DIM, seed: isSeed }];
@@ -317,7 +321,15 @@ export default function App() {
           <strong>InfluenceLab</strong>
           <span className="muted">Comunitati si influenta in retele sociale</span>
         </div>
-        {loading && <span className="status">Se incarca...</span>}
+        <div className="topbar-right">
+          {loading && <span className="status">Se incarca reteaua...</span>}
+          {!loading && graph && !metrics && (
+            <span className="status">Se calculeaza indicatorii...</span>
+          )}
+          <a href="/api/docs" target="_blank" rel="noreferrer" className="toplink">
+            Documentatie API
+          </a>
+        </div>
       </header>
 
       {error && (

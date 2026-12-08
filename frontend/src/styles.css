@@ -795,3 +795,23 @@ table.node-metrics th:nth-child(3) {
   align-items: center;
   margin-bottom: 8px;
 }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.toplink {
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.toplink:hover {
+  color: var(--accent);
+}
+
+button.link.small {
+  font-size: 11px;
+}

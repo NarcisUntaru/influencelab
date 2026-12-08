@@ -1,4 +1,8 @@
 import { useRef } from 'react';
+import { downloadBlob } from '../download.js';
+
+// Un exemplu mic, cu antet si ponderi, pe care utilizatorul il poate descarca si modifica.
+const SAMPLE = `source,target,weight\nAna,Bogdan,1\nAna,Cristina,2\nBogdan,Cristina,1\nCristina,Dan,1\nDan,Elena,3\nDan,Florin,1\nElena,Florin,1\n`;
 
 export default function NetworkPicker({ datasets, current, loading, onDataset, onUpload }) {
   const fileRef = useRef(null);
@@ -39,7 +43,19 @@ export default function NetworkPicker({ datasets, current, loading, onDataset, o
         <button type="button" disabled={loading} onClick={() => fileRef.current?.click()}>
           Incarca fisier...
         </button>
-        <small className="hint">Format: source,target[,weight] - maxim 5.000 de noduri</small>
+        <small className="hint">
+          Format: source,target[,weight], cate o muchie pe linie (separator virgula, punct si
+          virgula sau tab). Muchiile sunt neorientate. Maxim 5.000 de noduri.{' '}
+          <button
+            type="button"
+            className="link small"
+            onClick={() =>
+              downloadBlob('exemplu-retea.csv', new Blob([SAMPLE], { type: 'text/csv' }))
+            }
+          >
+            Descarca un exemplu
+          </button>
+        </small>
       </div>
     </section>
   );
