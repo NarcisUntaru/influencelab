@@ -48,3 +48,35 @@ def test_upload_invalid_csv_returns_400(client):
     r = client.post("/api/graphs/upload", files={"file": ("x.csv", b"doar_o_coloana\n")})
     assert r.status_code == 400
     assert "Linia 1" in r.json()["detail"]
+
+
+def _karate_id(client):
+    return client.post("/api/graphs", json={"dataset": "karate"}).json()["graph_id"]
+
+
+def test_metrics_endpoint(client):
+    gid = _karate_id(client)
+    body = client.get(f"/api/graphs/{gid}/metrics").json()
+    assert len(body["node_ids"]) == 34
+    keys = [d["key"] for d in body["definitions"]]
+    assert set(keys) == set(body["values"])
+    constraint = next(d for d in body["definitions"] if d["key"] == "constraint")
+    assert constraint["higher_is_more_influential"] is False
+
+
+def test_communities_endpoint(client):
+    gid = _karate_id(client)
+    r = client.post(f"/api/graphs/{gid}/communities", json={"algorithm": "louvain", "seed": 3})
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["communities"]) == 4
+    assert abs(body["modularity"] - 0.419) < 5e-4
+    assert set(body["vc"]) == {str(i) for i in range(34)}
+
+
+def test_communities_validation(client):
+    gid = _karate_id(client)
+    r = client.post(f"/api/graphs/{gid}/communities", json={"algorithm": "foo"})
+    assert r.status_code == 422
+    r = client.post(f"/api/graphs/{gid}/communities", json={"seed": -1})
+    assert r.status_code == 422
