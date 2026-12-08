@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { CardTitle } from './Help.jsx';
 import { downloadBlob } from '../download.js';
 
 // Un exemplu mic, cu antet si ponderi, pe care utilizatorul il poate descarca si modifica.
@@ -9,7 +10,7 @@ export default function NetworkPicker({ datasets, current, loading, onDataset, o
 
   return (
     <section className="card">
-      <h2>Retea</h2>
+      <CardTitle help="network">Retea</CardTitle>
       <label className="field">
         <span>Set de date inclus</span>
         <select

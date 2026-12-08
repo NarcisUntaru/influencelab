@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CardTitle } from './Help.jsx';
 import { fmt } from '../format.js';
 import { communityColor } from '../palette.js';
 
@@ -32,7 +33,7 @@ export default function CommunityPanel({
 
   return (
     <section className="card">
-      <h2>Comunitati</h2>
+      <CardTitle help="communities">Comunitati</CardTitle>
       <form onSubmit={run}>
         <label className="field">
           <span>Algoritm</span>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ATTACK_STRATEGIES, IM_METHODS } from '../experiments.js';
+import { CardTitle } from './Help.jsx';
 
 function Num({ label, value, onChange, min, max, step = '1' }) {
   return (
@@ -88,7 +89,7 @@ export default function ExperimentsPanel({ jobs, onMaximize, onAttack, onCorrela
   return (
     <>
       <section className="card">
-        <h2>Maximizarea influentei</h2>
+        <CardTitle help="maximize">Maximizarea influentei</CardTitle>
         <p className="hint">
           Alege k seminte in modelul IC si compara metodele prin curba sigma(k) (Tema A, Fig. 4).
         </p>
@@ -145,7 +146,7 @@ export default function ExperimentsPanel({ jobs, onMaximize, onAttack, onCorrela
       </section>
 
       <section className="card">
-        <h2>Atac si robustete</h2>
+        <CardTitle help="attack">Atac si robustete</CardTitle>
         <p className="hint">
           Elimina succesiv nodurile cele mai importante si urmareste componenta gigant (Tema A, Fig.
           5).
@@ -196,7 +197,7 @@ export default function ExperimentsPanel({ jobs, onMaximize, onAttack, onCorrela
       </section>
 
       <section className="card">
-        <h2>Indicatori vs. raspandire</h2>
+        <CardTitle help="kendall">Indicatori vs. raspandire</CardTitle>
         <p className="hint">
           Corelatia Kendall tau dintre fiecare indicator si influenta SIR simulata a nodului, la
           0.5, 1 si 1.5 x beta_c (Tema A, Fig. 3).

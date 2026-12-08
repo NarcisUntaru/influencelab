@@ -14,6 +14,7 @@ import {
 import { downloadJson } from '../download.js';
 import { ATTACK_STRATEGIES, BETA_RAMP, IM_METHODS, RANDOM_COLOR, byKey } from '../experiments.js';
 import { fmt } from '../format.js';
+import { CardTitle } from './Help.jsx';
 
 // Textul legendei ramane in culoarea textului; marcajul colorat poarta identitatea seriei.
 const legendText = (value) => <span style={{ color: '#191919' }}>{value}</span>;
@@ -25,12 +26,12 @@ const AXIS = { fontSize: 11, fill: '#666666' };
 // Legenda in ordinea seriilor (Recharts le sorteaza implicit alfabetic).
 const sortBy = (keys) => (item) => keys.indexOf(item.dataKey);
 
-function Card({ title, subtitle, onExport, children }) {
+function Card({ title, subtitle, help, onExport, children }) {
   return (
     <section className="card exp-card">
       <div className="card-head">
         <div>
-          <h2>{title}</h2>
+          <CardTitle help={help}>{title}</CardTitle>
           {subtitle && <p className="muted small">{subtitle}</p>}
         </div>
         {onExport && (
@@ -65,6 +66,7 @@ function MaximizeCard({ result, fileBase, onShow, active }) {
   return (
     <Card
       title="Maximizarea influentei - sigma(k)"
+      help="maximize"
       subtitle={`IC cu p = ${result.p}; ${result.runs} rulari pentru Greedy, ${result.eval_runs} pentru evaluare; seed ${result.seed}`}
       onExport={() => downloadJson(`${fileBase}-maximizare.json`, result)}
     >
@@ -160,6 +162,7 @@ function AttackCard({ result, fileBase, onShow, active }) {
   return (
     <Card
       title="Atac si robustete - componenta gigant"
+      help="attack"
       subtitle={`n = ${result.n}; ${result.steps} noduri eliminate; aleator: medie pe ${result.random_runs} rulari`}
       onExport={() => downloadJson(`${fileBase}-robustete.json`, result)}
     >
@@ -254,6 +257,7 @@ function CorrelationCard({ result, fileBase }) {
   return (
     <Card
       title="Cat de bine prezic indicatorii raspandirea?"
+      help="kendall"
       subtitle={`Kendall tau intre indicator si influenta SIR (sursa unica, gamma = 1); beta_c = ${fmt(result.beta_c)}; ${result.runs} rulari per nod; seed ${result.seed}`}
       onExport={() => downloadJson(`${fileBase}-kendall.json`, result)}
     >

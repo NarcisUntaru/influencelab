@@ -1,9 +1,11 @@
+import { CardTitle } from './Help.jsx';
+
 export default function SizeByPanel({ definitions, value, onChange }) {
   if (!definitions) return null;
   const current = definitions.find((d) => d.key === value);
   return (
     <section className="card">
-      <h2>Marime nod dupa</h2>
+      <CardTitle help="sizeBy">Marime nod dupa</CardTitle>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {definitions.map((d) => (
           <option key={d.key} value={d.key}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fmt } from '../format.js';
+import { CardTitle } from './Help.jsx';
 import { topK } from '../simulation.js';
 
 function NumberField({ label, value, onChange, min, max, step, hint }) {
@@ -49,7 +50,7 @@ export default function SimulationPanel({
   return (
     <>
       <section className="card">
-        <h2>Model</h2>
+        <CardTitle help="simulation">Model</CardTitle>
         <form onSubmit={run}>
           <div className="segmented" role="radiogroup">
             {['SIR', 'IC'].map((m) => (
@@ -121,7 +122,7 @@ export default function SimulationPanel({
 
       <section className="card">
         <div className="card-head">
-          <h2>Noduri de start ({seeds.length})</h2>
+          <CardTitle help="seeds">Noduri de start ({seeds.length})</CardTitle>
           {seeds.length > 0 && (
             <button type="button" className="link" onClick={() => onSeeds([])}>
               Sterge tot
@@ -177,7 +178,7 @@ export default function SimulationPanel({
 
       {result && (
         <section className="card">
-          <h2>Rezultat</h2>
+          <CardTitle help="simResult">Rezultat</CardTitle>
           <dl className="kv">
             <div>
               <dt>{sir ? 'Infectati in total' : 'Activati in total'}</dt>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { fmtMetric } from '../format.js';
 import { communityColor } from '../palette.js';
+import { CardTitle, HelpButton } from './Help.jsx';
 
 export default function NodePanel({ graph, nodeId, index, communities, simulation, onSelect }) {
   const neighbors = useMemo(() => {
@@ -17,7 +18,7 @@ export default function NodePanel({ graph, nodeId, index, communities, simulatio
     return (
       <aside className="side right">
         <section className="card">
-          <h2>Nod</h2>
+          <CardTitle help="node">Nod</CardTitle>
           <p className="muted">
             Click pe un nod (in graf sau in tabel) pentru a-i vedea indicatorii.
           </p>
@@ -36,7 +37,7 @@ export default function NodePanel({ graph, nodeId, index, communities, simulatio
     <aside className="side right">
       <section className="card">
         <div className="card-head">
-          <h2>Nodul {node?.label}</h2>
+          <CardTitle help="node">Nodul {node?.label}</CardTitle>
           <button type="button" className="link" onClick={() => onSelect(null)}>
             Inchide
           </button>
@@ -73,7 +74,9 @@ export default function NodePanel({ graph, nodeId, index, communities, simulatio
           ))}
         </dl>
 
-        <h3>Indicatori</h3>
+        <h3 className="with-help">
+          Indicatori <HelpButton topic="indicators" />
+        </h3>
         {!index && <p className="muted">Se calculeaza...</p>}
         {index && (
           <table className="node-metrics">

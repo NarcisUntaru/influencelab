@@ -4,6 +4,7 @@ import CommunityPanel from './components/CommunityPanel.jsx';
 import ExperimentsPanel from './components/ExperimentsPanel.jsx';
 import ExperimentsView from './components/ExperimentsView.jsx';
 import GraphView from './components/GraphView.jsx';
+import { HelpModal } from './components/Help.jsx';
 import MetricsTable from './components/MetricsTable.jsx';
 import NetworkPicker from './components/NetworkPicker.jsx';
 import NodePanel from './components/NodePanel.jsx';
@@ -14,6 +15,7 @@ import StatsPanel from './components/StatsPanel.jsx';
 import { indexMetrics, sizeFor } from './metrics.js';
 import { downloadJson, slug } from './download.js';
 import { IM_METHODS, byKey, giantComponent } from './experiments.js';
+import { HelpContext } from './helpContext.js';
 import { communityColor } from './palette.js';
 import {
   STATE_COLORS,
@@ -70,6 +72,9 @@ export default function App() {
   const [expJobs, setExpJobs] = useState({});
   const [highlight, setHighlight] = useState(null);
   const aborts = useRef({});
+
+  const [helpTopic, setHelpTopic] = useState(null);
+  const closeHelp = useCallback(() => setHelpTopic(null), []);
 
   const currentId = useRef(null);
 
@@ -314,272 +319,280 @@ export default function App() {
   const legendModel = simResult?.model ?? simParams.model;
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="logo" aria-hidden="true" />
-          <strong>InfluenceLab</strong>
-          <span className="muted">Comunitati si influenta in retele sociale</span>
-        </div>
-        <div className="topbar-right">
-          {loading && <span className="status">Se incarca reteaua...</span>}
-          {!loading && graph && !metrics && (
-            <span className="status">Se calculeaza indicatorii...</span>
-          )}
-          <a href="/api/docs" target="_blank" rel="noreferrer" className="toplink">
-            Documentatie API
-          </a>
-        </div>
-      </header>
+    <HelpContext.Provider value={setHelpTopic}>
+      <div className="app">
+        <header className="topbar">
+          <div className="brand">
+            <span className="logo" aria-hidden="true" />
+            <strong>InfluenceLab</strong>
+            <span className="muted">Comunitati si influenta in retele sociale</span>
+          </div>
+          <div className="topbar-right">
+            {loading && <span className="status">Se incarca reteaua...</span>}
+            {!loading && graph && !metrics && (
+              <span className="status">Se calculeaza indicatorii...</span>
+            )}
+            <button type="button" className="toplink link" onClick={() => setHelpTopic('overview')}>
+              Ghid
+            </button>
+            <a href="/api/docs" target="_blank" rel="noreferrer" className="toplink">
+              Documentatie API
+            </a>
+          </div>
+        </header>
 
-      {error && (
-        <div className="error" role="alert">
-          {error}
-          <button type="button" className="link" onClick={() => setError(null)}>
-            Inchide
-          </button>
-        </div>
-      )}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+            <button type="button" className="link" onClick={() => setError(null)}>
+              Inchide
+            </button>
+          </div>
+        )}
 
-      <main className="layout">
-        <aside className="side left">
-          <div className="segmented mode" role="tablist">
-            {[
-              ['analysis', 'Analiza'],
-              ['simulation', 'Simulare'],
-              ['experiments', 'Experimente'],
-            ].map(([id, label]) => (
+        <main className="layout">
+          <aside className="side left">
+            <div className="segmented mode" role="tablist">
+              {[
+                ['analysis', 'Analiza'],
+                ['simulation', 'Simulare'],
+                ['experiments', 'Experimente'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === id}
+                  className={mode === id ? 'active' : ''}
+                  onClick={() => {
+                    setMode(id);
+                    if (id === 'simulation') setTab('graph');
+                    if (id === 'experiments') setTab('experiments');
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {mode === 'analysis' && (
+              <>
+                <NetworkPicker
+                  datasets={datasets}
+                  current={summary?.source}
+                  loading={loading}
+                  onDataset={(id) => open(() => api.loadDataset(id))}
+                  onUpload={(file) => open(() => api.uploadCsv(file))}
+                />
+                <StatsPanel summary={summary} />
+                <SizeByPanel definitions={index?.definitions} value={sizeBy} onChange={setSizeBy} />
+                {summary && (
+                  <CommunityPanel
+                    key={summary.graph_id}
+                    result={communities}
+                    loading={commLoading}
+                    onRun={(params) => runCommunities(summary.graph_id, params)}
+                    showBridges={showBridges}
+                    onShowBridges={setShowBridges}
+                    onSelect={setSelected}
+                  />
+                )}
+              </>
+            )}
+
+            {simulating && summary && (
+              <SimulationPanel
+                params={simParams}
+                onParams={setSimParams}
+                seeds={seeds}
+                onSeeds={changeSeeds}
+                index={index}
+                betaC={betaC}
+                result={simResult}
+                loading={simLoading}
+                onRun={runSimulation}
+                colorMode={colorMode}
+                onColorMode={setColorMode}
+                pinned={pinned}
+                onPin={pin}
+                onSelect={setSelected}
+                onExport={() => downloadJson(`${fileBase}-simulare.json`, simResult)}
+              />
+            )}
+
+            {experimenting && summary && (
+              <ExperimentsPanel
+                jobs={expJobs}
+                onCancel={cancelExperiment}
+                onMaximize={(params) =>
+                  runExperiment('im', (id, signal, onProgress) =>
+                    runJob(() => api.maximize(id, params), onProgress, { signal }),
+                  )
+                }
+                onAttack={(params) => runExperiment('attack', (id) => api.attack(id, params))}
+                onCorrelation={(params) =>
+                  runExperiment('corr', (id, signal, onProgress) =>
+                    runJob(() => api.correlation(id, params), onProgress, { signal }),
+                  )
+                }
+              />
+            )}
+          </aside>
+
+          <section className="center">
+            <nav className="tabs" role="tablist">
               <button
-                key={id}
                 type="button"
                 role="tab"
-                aria-selected={mode === id}
-                className={mode === id ? 'active' : ''}
-                onClick={() => {
-                  setMode(id);
-                  if (id === 'simulation') setTab('graph');
-                  if (id === 'experiments') setTab('experiments');
-                }}
+                aria-selected={tab === 'graph'}
+                className={tab === 'graph' ? 'active' : ''}
+                onClick={() => setTab('graph')}
               >
-                {label}
+                Graf
               </button>
-            ))}
-          </div>
-
-          {mode === 'analysis' && (
-            <>
-              <NetworkPicker
-                datasets={datasets}
-                current={summary?.source}
-                loading={loading}
-                onDataset={(id) => open(() => api.loadDataset(id))}
-                onUpload={(file) => open(() => api.uploadCsv(file))}
-              />
-              <StatsPanel summary={summary} />
-              <SizeByPanel definitions={index?.definitions} value={sizeBy} onChange={setSizeBy} />
-              {summary && (
-                <CommunityPanel
-                  key={summary.graph_id}
-                  result={communities}
-                  loading={commLoading}
-                  onRun={(params) => runCommunities(summary.graph_id, params)}
-                  showBridges={showBridges}
-                  onShowBridges={setShowBridges}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'table'}
+                className={tab === 'table' ? 'active' : ''}
+                onClick={() => setTab('table')}
+              >
+                Indicatori
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'experiments'}
+                className={tab === 'experiments' ? 'active' : ''}
+                onClick={() => setTab('experiments')}
+              >
+                Experimente
+              </button>
+            </nav>
+            <div className="tab-body">
+              <div className="tab-pane column" hidden={tab !== 'graph'}>
+                <div className="graph-area">
+                  <GraphView
+                    graph={graph}
+                    nodeStyles={nodeStyles}
+                    selected={selected}
+                    onSelect={onNodeClick}
+                    fileBase={fileBase}
+                  />
+                  {experimenting && highlight && (
+                    <div className="exp-overlay">
+                      <div className="card-head">
+                        <strong>{highlight.label}</strong>
+                        <button type="button" className="link" onClick={() => setHighlight(null)}>
+                          Inchide
+                        </button>
+                      </div>
+                      {highlight.type === 'seeds' && (
+                        <p className="hint">
+                          Seminte: {highlight.nodes.join(', ')}. Celelalte noduri sunt estompate.
+                        </p>
+                      )}
+                      {highlight.type === 'attack' && attackView && (
+                        <>
+                          <input
+                            type="range"
+                            min="0"
+                            max={highlight.order.length}
+                            value={highlight.q}
+                            onChange={(e) =>
+                              setHighlight({ ...highlight, q: Number(e.target.value) })
+                            }
+                            aria-label="Noduri eliminate"
+                          />
+                          <p className="hint">
+                            Eliminate: {highlight.q} - componenta gigant:{' '}
+                            <strong>
+                              {((attackView.giant.size / graph.nodes.length) * 100).toFixed(1)}%
+                            </strong>{' '}
+                            ({attackView.giant.size} noduri, albastru)
+                            {highlight.q > 0 && (
+                              <> - ultimul eliminat: {highlight.order[highlight.q - 1]}</>
+                            )}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {simulating && (
+                    <ul className="sim-legend">
+                      {(colorMode === 'probability' && simResult ? [] : ['S', 'I', 'R']).map(
+                        (st) => (
+                          <li key={st}>
+                            <span
+                              className="dot"
+                              style={{ background: STATE_COLORS[legendModel][st] }}
+                            />
+                            {STATE_LABELS[legendModel][st]}
+                          </li>
+                        ),
+                      )}
+                      {colorMode === 'probability' && simResult && (
+                        <li>
+                          <span className="ramp" /> probabilitatea de a fi atins: 0 &rarr; 1
+                        </li>
+                      )}
+                      <li>
+                        <span className="dot seed-dot" /> nod de start
+                      </li>
+                    </ul>
+                  )}
+                </div>
+                {simulating &&
+                  (simResult ? (
+                    <SimulationView result={simResult} pinned={pinned} t={simT} onT={setSimT} />
+                  ) : (
+                    <div className="sim-view sim-empty">
+                      {simLoading
+                        ? 'Se simuleaza...'
+                        : seeds.length === 0
+                          ? 'Alege nodurile de start (click pe graf sau top-k), apoi ruleaza simularea.'
+                          : 'Apasa "Ruleaza simularea" pentru animatie si curbele medii.'}
+                    </div>
+                  ))}
+              </div>
+              {tab === 'experiments' && (
+                <ExperimentsView
+                  results={expResults}
+                  fileBase={fileBase}
+                  highlight={highlight}
+                  onShowSeeds={(m) => {
+                    setMode('experiments');
+                    showSeeds(m);
+                  }}
+                  onShowAttack={(st) => {
+                    setMode('experiments');
+                    showAttack(st);
+                  }}
+                />
+              )}
+              {tab === 'table' && (
+                <MetricsTable
+                  fileBase={fileBase}
+                  index={index}
+                  communities={communities}
+                  selected={selected}
                   onSelect={setSelected}
                 />
               )}
-            </>
-          )}
-
-          {simulating && summary && (
-            <SimulationPanel
-              params={simParams}
-              onParams={setSimParams}
-              seeds={seeds}
-              onSeeds={changeSeeds}
-              index={index}
-              betaC={betaC}
-              result={simResult}
-              loading={simLoading}
-              onRun={runSimulation}
-              colorMode={colorMode}
-              onColorMode={setColorMode}
-              pinned={pinned}
-              onPin={pin}
-              onSelect={setSelected}
-              onExport={() => downloadJson(`${fileBase}-simulare.json`, simResult)}
-            />
-          )}
-
-          {experimenting && summary && (
-            <ExperimentsPanel
-              jobs={expJobs}
-              onCancel={cancelExperiment}
-              onMaximize={(params) =>
-                runExperiment('im', (id, signal, onProgress) =>
-                  runJob(() => api.maximize(id, params), onProgress, { signal }),
-                )
-              }
-              onAttack={(params) => runExperiment('attack', (id) => api.attack(id, params))}
-              onCorrelation={(params) =>
-                runExperiment('corr', (id, signal, onProgress) =>
-                  runJob(() => api.correlation(id, params), onProgress, { signal }),
-                )
-              }
-            />
-          )}
-        </aside>
-
-        <section className="center">
-          <nav className="tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'graph'}
-              className={tab === 'graph' ? 'active' : ''}
-              onClick={() => setTab('graph')}
-            >
-              Graf
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'table'}
-              className={tab === 'table' ? 'active' : ''}
-              onClick={() => setTab('table')}
-            >
-              Indicatori
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'experiments'}
-              className={tab === 'experiments' ? 'active' : ''}
-              onClick={() => setTab('experiments')}
-            >
-              Experimente
-            </button>
-          </nav>
-          <div className="tab-body">
-            <div className="tab-pane column" hidden={tab !== 'graph'}>
-              <div className="graph-area">
-                <GraphView
-                  graph={graph}
-                  nodeStyles={nodeStyles}
-                  selected={selected}
-                  onSelect={onNodeClick}
-                  fileBase={fileBase}
-                />
-                {experimenting && highlight && (
-                  <div className="exp-overlay">
-                    <div className="card-head">
-                      <strong>{highlight.label}</strong>
-                      <button type="button" className="link" onClick={() => setHighlight(null)}>
-                        Inchide
-                      </button>
-                    </div>
-                    {highlight.type === 'seeds' && (
-                      <p className="hint">
-                        Seminte: {highlight.nodes.join(', ')}. Celelalte noduri sunt estompate.
-                      </p>
-                    )}
-                    {highlight.type === 'attack' && attackView && (
-                      <>
-                        <input
-                          type="range"
-                          min="0"
-                          max={highlight.order.length}
-                          value={highlight.q}
-                          onChange={(e) =>
-                            setHighlight({ ...highlight, q: Number(e.target.value) })
-                          }
-                          aria-label="Noduri eliminate"
-                        />
-                        <p className="hint">
-                          Eliminate: {highlight.q} - componenta gigant:{' '}
-                          <strong>
-                            {((attackView.giant.size / graph.nodes.length) * 100).toFixed(1)}%
-                          </strong>{' '}
-                          ({attackView.giant.size} noduri, albastru)
-                          {highlight.q > 0 && (
-                            <> - ultimul eliminat: {highlight.order[highlight.q - 1]}</>
-                          )}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                )}
-                {simulating && (
-                  <ul className="sim-legend">
-                    {(colorMode === 'probability' && simResult ? [] : ['S', 'I', 'R']).map((st) => (
-                      <li key={st}>
-                        <span
-                          className="dot"
-                          style={{ background: STATE_COLORS[legendModel][st] }}
-                        />
-                        {STATE_LABELS[legendModel][st]}
-                      </li>
-                    ))}
-                    {colorMode === 'probability' && simResult && (
-                      <li>
-                        <span className="ramp" /> probabilitatea de a fi atins: 0 &rarr; 1
-                      </li>
-                    )}
-                    <li>
-                      <span className="dot seed-dot" /> nod de start
-                    </li>
-                  </ul>
-                )}
-              </div>
-              {simulating &&
-                (simResult ? (
-                  <SimulationView result={simResult} pinned={pinned} t={simT} onT={setSimT} />
-                ) : (
-                  <div className="sim-view sim-empty">
-                    {simLoading
-                      ? 'Se simuleaza...'
-                      : seeds.length === 0
-                        ? 'Alege nodurile de start (click pe graf sau top-k), apoi ruleaza simularea.'
-                        : 'Apasa "Ruleaza simularea" pentru animatie si curbele medii.'}
-                  </div>
-                ))}
             </div>
-            {tab === 'experiments' && (
-              <ExperimentsView
-                results={expResults}
-                fileBase={fileBase}
-                highlight={highlight}
-                onShowSeeds={(m) => {
-                  setMode('experiments');
-                  showSeeds(m);
-                }}
-                onShowAttack={(st) => {
-                  setMode('experiments');
-                  showAttack(st);
-                }}
-              />
-            )}
-            {tab === 'table' && (
-              <MetricsTable
-                fileBase={fileBase}
-                index={index}
-                communities={communities}
-                selected={selected}
-                onSelect={setSelected}
-              />
-            )}
-          </div>
-        </section>
+          </section>
 
-        <NodePanel
-          graph={graph}
-          nodeId={selected}
-          index={index}
-          communities={communities}
-          simulation={simulating ? simResult : null}
-          onSelect={setSelected}
-        />
-      </main>
-    </div>
+          <NodePanel
+            graph={graph}
+            nodeId={selected}
+            index={index}
+            communities={communities}
+            simulation={simulating ? simResult : null}
+            onSelect={setSelected}
+          />
+        </main>
+        {helpTopic && <HelpModal topic={helpTopic} onTopic={setHelpTopic} onClose={closeHelp} />}
+      </div>
+    </HelpContext.Provider>
   );
 }

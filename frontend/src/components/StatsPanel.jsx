@@ -1,3 +1,4 @@
+import { CardTitle } from './Help.jsx';
 import { fmt } from '../format.js';
 
 export default function StatsPanel({ summary }) {
@@ -19,7 +20,7 @@ export default function StatsPanel({ summary }) {
   ];
   return (
     <section className="card">
-      <h2>Statistici</h2>
+      <CardTitle help="stats">Statistici</CardTitle>
       <p className="muted">{summary.name}</p>
       <dl className="kv">
         {rows.map(([k, v]) => (

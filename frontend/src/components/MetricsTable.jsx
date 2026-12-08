@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { downloadCsv } from '../download.js';
 import { fmtMetric } from '../format.js';
 import { communityColor } from '../palette.js';
+import { HelpButton } from './Help.jsx';
 
 const PAGE = 100;
 
@@ -77,9 +78,12 @@ export default function MetricsTable({ index, communities, selected, onSelect, f
         <span className="hint">
           {rows.length} noduri - click pe antet pentru sortare, pe rand pentru detalii
         </span>
-        <button type="button" onClick={exportCsv}>
-          Export CSV
-        </button>
+        <div className="table-actions">
+          <HelpButton topic="indicators" />
+          <button type="button" onClick={exportCsv}>
+            Export CSV
+          </button>
+        </div>
       </div>
       <table className="metrics">
         <thead>
