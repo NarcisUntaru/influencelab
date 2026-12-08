@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { fmtMetric } from '../format.js';
+import { communityColor } from '../palette.js';
 
-export default function NodePanel({ graph, nodeId, onSelect }) {
+export default function NodePanel({ graph, nodeId, index, communities, onSelect }) {
   const neighbors = useMemo(() => {
     if (!graph || nodeId === null) return [];
     const out = [];
@@ -16,7 +18,9 @@ export default function NodePanel({ graph, nodeId, onSelect }) {
       <aside className="side right">
         <section className="card">
           <h2>Nod</h2>
-          <p className="muted">Click pe un nod pentru a-i vedea detaliile.</p>
+          <p className="muted">
+            Click pe un nod (in graf sau in tabel) pentru a-i vedea indicatorii.
+          </p>
         </section>
       </aside>
     );
@@ -24,6 +28,9 @@ export default function NodePanel({ graph, nodeId, onSelect }) {
 
   const node = graph.nodes.find((n) => n.id === nodeId);
   const attrs = Object.entries(node?.attrs ?? {});
+  const n = graph.nodes.length;
+  const comm = communities ? communities.membership[nodeId] : null;
+  const vc = communities ? communities.vc[nodeId] : null;
 
   return (
     <aside className="side right">
@@ -35,10 +42,21 @@ export default function NodePanel({ graph, nodeId, onSelect }) {
           </button>
         </div>
         <dl className="kv">
-          <div>
-            <dt>Grad</dt>
-            <dd>{neighbors.length}</dd>
-          </div>
+          {comm !== null && (
+            <div>
+              <dt>Comunitate</dt>
+              <dd>
+                <span className="dot" style={{ background: communityColor(comm) }} />
+                {comm + 1}
+              </dd>
+            </div>
+          )}
+          {vc !== null && (
+            <div>
+              <dt>Vc {vc >= 3 && <span className="badge">punte</span>}</dt>
+              <dd>{vc}</dd>
+            </div>
+          )}
           {attrs.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -46,7 +64,33 @@ export default function NodePanel({ graph, nodeId, onSelect }) {
             </div>
           ))}
         </dl>
-        <h3>Vecini</h3>
+
+        <h3>Indicatori</h3>
+        {!index && <p className="muted">Se calculeaza...</p>}
+        {index && (
+          <table className="node-metrics">
+            <thead>
+              <tr>
+                <th>Indicator</th>
+                <th>Valoare</th>
+                <th title="Locul nodului in clasament (1 = cel mai influent)">Loc</th>
+              </tr>
+            </thead>
+            <tbody>
+              {index.definitions.map((d) => (
+                <tr key={d.key} title={d.description}>
+                  <td>{d.label}</td>
+                  <td>{fmtMetric(index.byNode[nodeId]?.[d.key])}</td>
+                  <td className="muted">
+                    {index.ranks[d.key][nodeId] ?? '-'}/{n}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        <h3>Vecini ({neighbors.length})</h3>
         <div className="chips">
           {neighbors.map((v) => (
             <button key={v} type="button" className="chip" onClick={() => onSelect(v)}>

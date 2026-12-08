@@ -32,4 +32,11 @@ export const api = {
     return request('/api/graphs/upload', { method: 'POST', body: form });
   },
   getGraph: (id) => request(`/api/graphs/${id}`),
+  getMetrics: (id) => request(`/api/graphs/${id}/metrics`),
+  detectCommunities: (id, params) =>
+    request(`/api/graphs/${id}/communities`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    }),
 };

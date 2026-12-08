@@ -116,7 +116,7 @@ select {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 280px 1fr 300px;
+  grid-template-columns: 290px 1fr 320px;
 }
 
 .side {
@@ -245,4 +245,247 @@ select {
   display: grid;
   place-items: center;
   color: var(--text-2);
+}
+
+/* ---- M2: comunitati, indicatori, tabel ---- */
+
+input[type='number'] {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+input:disabled {
+  background: var(--bg);
+  color: var(--text-2);
+}
+
+button.primary {
+  width: 100%;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+button.primary:hover:not(:disabled) {
+  color: #ffffff;
+  filter: brightness(1.08);
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.row > .field {
+  flex: 1;
+}
+
+.block {
+  display: block;
+  margin-top: 6px;
+}
+
+.legend {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #191919;
+  color: #ffffff;
+  margin-left: 4px;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 6px 12px;
+  color: var(--text-2);
+}
+
+.tabs button.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.tab-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.tab-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.tab-pane[hidden] {
+  display: none;
+}
+
+.tab-pane > .graph-wrap {
+  flex: 1;
+}
+
+.table-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+table.metrics {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+}
+
+table.metrics th {
+  position: sticky;
+  top: -12px;
+  background: var(--panel);
+  text-align: right;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-bottom: 2px solid var(--border);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+table.metrics th:hover {
+  color: var(--accent);
+}
+
+table.metrics td {
+  text-align: right;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+table.metrics th:first-child,
+table.metrics td:first-child {
+  text-align: left;
+}
+
+table.metrics tbody tr {
+  cursor: pointer;
+  background: var(--panel);
+}
+
+/* coloana Nod ramane vizibila la scroll orizontal */
+table.metrics th:first-child,
+table.metrics td:first-child {
+  position: sticky;
+  left: -12px;
+  background: inherit;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--border);
+}
+
+table.metrics th:first-child {
+  background: var(--panel);
+  z-index: 2;
+}
+
+table.metrics tbody tr:hover {
+  background: #f0f5fc;
+}
+
+table.metrics tbody tr.selected {
+  background: #dceafb;
+}
+
+.node-cell {
+  font-weight: 600;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.sort {
+  color: var(--accent);
+}
+
+button.more {
+  margin-top: 10px;
+}
+
+table.node-metrics {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+table.node-metrics th {
+  text-align: left;
+  color: var(--text-2);
+  font-weight: 500;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+table.node-metrics td {
+  padding: 3px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+table.node-metrics td:nth-child(2),
+table.node-metrics td:nth-child(3),
+table.node-metrics th:nth-child(2),
+table.node-metrics th:nth-child(3) {
+  text-align: right;
 }
