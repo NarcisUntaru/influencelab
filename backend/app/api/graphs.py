@@ -55,11 +55,36 @@ async def create_from_csv(file: UploadFile = File(...)) -> GraphSummary:
         G = parse_edge_list(raw)
     except CsvImportError as exc:
         raise HTTPException(400, str(exc)) from exc
-    warnings = []
-    if G.graph.get("self_loops_removed"):
-        warnings.append(f"Au fost ignorate {G.graph['self_loops_removed']} bucle (self-loops).")
     item = store.add(G, file.filename or "retea.csv", "upload")
-    return _summary(item, warnings)
+    summary = _summary(item)
+    summary.warnings = upload_warnings(G, summary.stats)
+    return summary
+
+
+def upload_warnings(G, stats: GraphStats) -> list[str]:
+    """Avertismente pentru utilizator despre cum a fost interpretat fisierul."""
+    out = []
+    loops = G.graph.get("self_loops_removed", 0)
+    if loops:
+        what = "o bucla (self-loop)" if loops == 1 else f"{loops} bucle (self-loops)"
+        out.append(f"A fost ignorata {what}." if loops == 1 else f"Au fost ignorate {what}.")
+    dups = G.graph.get("duplicates_merged", 0)
+    if dups:
+        out.append(
+            "O muchie repetata a fost unita (reteaua este neorientata)."
+            if dups == 1
+            else f"{dups} muchii repetate au fost unite (reteaua este neorientata)."
+        )
+    if G.graph.get("weighted"):
+        out.append(
+            "Ponderile au fost citite, dar indicatorii si simularile folosesc graful neponderat."
+        )
+    if stats.components > 1:
+        out.append(
+            f"Reteaua are {stats.components} componente conexe; distanta medie si diametrul "
+            f"sunt calculate pe componenta gigant ({stats.giant_size} noduri)."
+        )
+    return out
 
 
 @router.get("/{graph_id}", response_model=GraphData, responses={404: {"model": ErrorOut}})

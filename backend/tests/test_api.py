@@ -162,3 +162,10 @@ def test_correlation_job(client):
 def test_unknown_job(client):
     assert client.get("/api/jobs/nope").status_code == 404
     assert client.delete("/api/jobs/nope").status_code == 404
+
+
+def test_upload_warnings_cover_weights_duplicates_and_components(client):
+    raw = b"source,target,weight\na,b,2\nb,a,1\nc,d,1\n"
+    body = client.post("/api/graphs/upload", files={"file": ("w.csv", raw)}).json()
+    text = " ".join(body["warnings"])
+    assert "repetata" in text and "neponderat" in text and "componente" in text

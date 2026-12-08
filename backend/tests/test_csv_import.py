@@ -21,7 +21,7 @@ def test_semicolon_and_self_loops():
     [
         (b"", "nicio muchie"),
         (b"a\n", "doua coloane"),
-        (b"a,b,x\n", "nu este un numar"),
+        (b"a,b,1\nc,d,x\n", "Linia 2: ponderea"),
         (b"a,b,-1\n", "pozitiva"),
         (b"a,b,1,2\n", "prea multe"),
         (b"\xff\xfe\x00", "UTF-8"),
@@ -36,3 +36,24 @@ def test_node_limit():
     raw = "\n".join(f"{i},{i + 1}" for i in range(MAX_NODES + 1)).encode()
     with pytest.raises(CsvImportError, match="noduri"):
         parse_edge_list(raw)
+
+
+def test_duplicate_and_reversed_edges_are_merged():
+    G = parse_edge_list(b"a,b\nb,a\na,b\nb,c\n")
+    assert G.number_of_edges() == 2
+    assert G.graph["duplicates_merged"] == 2
+
+
+def test_unknown_header_with_text_weight_column_is_skipped():
+    G = parse_edge_list(b"from_id,to_id,strength\n1,2,0.5\n")
+    assert set(G.nodes()) == {"1", "2"}
+
+
+def test_bom_quotes_and_tabs():
+    G = parse_edge_list('﻿"Ana Maria"\t"Ion"\nIon\tVasile\n'.encode())
+    assert set(G.nodes()) == {"Ana Maria", "Ion", "Vasile"}
+
+
+def test_overlong_node_id_is_rejected():
+    with pytest.raises(CsvImportError, match="caractere"):
+        parse_edge_list(("x" * 101 + ",b\n").encode())
