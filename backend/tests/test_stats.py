@@ -38,3 +38,48 @@ def test_karate_nodes_are_strings_and_keep_club():
     assert all(isinstance(v, str) for v in G)
     assert G.nodes["0"]["club"] == "Mr. Hi"
     assert G.nodes["33"]["club"] == "Officer"
+
+
+def test_layout_for_large_graph_is_fast_and_normalized():
+    import time
+
+    from app.services.layout import _iterations, compute_layout
+
+    assert _iterations(100) == 100 and _iterations(5000) == 10
+    G = nx.relabel_nodes(nx.barabasi_albert_graph(1600, 2, seed=1), str)
+    start = time.time()
+    pos = compute_layout(G)
+    assert time.time() - start < 20
+    xs = [p[0] for p in pos.values()]
+    assert len(pos) == 1600 and 0 <= min(xs) and max(xs) <= 1000
+
+
+def test_layout_packs_components_without_overlap():
+    from app.services.layout import compute_layout
+
+    G = nx.disjoint_union_all([nx.cycle_graph(10), nx.path_graph(4), nx.empty_graph(1)])
+    G = nx.relabel_nodes(G, str)
+    pos = compute_layout(G)
+    assert len(pos) == 15
+
+    def box(nodes):
+        xs = [pos[v][0] for v in nodes]
+        ys = [pos[v][1] for v in nodes]
+        return min(xs), max(xs), min(ys), max(ys)
+
+    a = box([str(i) for i in range(10)])
+    b = box([str(i) for i in range(10, 14)])
+    # cutiile celor doua componente nu se suprapun
+    assert a[1] < b[0] or b[1] < a[0] or a[3] < b[2] or b[3] < a[2]
+
+
+def test_large_graphs_use_sampled_path_estimates(monkeypatch):
+    from app.services import stats
+
+    monkeypatch.setattr(stats, "EXACT_PATH_LIMIT", 10)
+    monkeypatch.setattr(stats, "SAMPLE_SOURCES", 30)
+    G = nx.cycle_graph(30)  # toate sursele => estimarea e exacta pe un ciclu
+    s = stats.graph_stats(G, seed=1)
+    assert s["paths_approximate"]
+    assert s["diameter"] == 15
+    assert s["avg_path_length"] == pytest.approx(nx.average_shortest_path_length(G))
